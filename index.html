@@ -18,7 +18,7 @@ p{margin:0;font-size:14px;opacity:.9;text-align:center;padding:0 12px;max-width:
 </style>
 </head>
 <body>
-<canvas id="c" width="800" height="400" aria-label="Candy Quest platformer"></canvas>
+<canvas id="c" width="800" height="400" aria-label="Jumpy Slashy Adventure Quest"></canvas>
 <p>Arrows/A-D move, Space/W jump, X sword, C blaster, V ground pound (kill 5 enemies to charge). Stomp enemies, dodge spikes, collect every gem, then enter the gate. Each level is harder.</p>
 <div class="pad"><button id="L">◀</button><button id="J">▲</button><button id="R">▶</button><button id="X">⚔</button><button id="C">✦</button><button id="V">⤓</button></div>
 <script>
@@ -33,7 +33,7 @@ function build(){
  plats=[];spikes=[];fires=[];enemies=[];items=[];shots=[];eshots=[];parts=[];slash=null;
  const N=Math.min(5+lvl,13),tier=Math.floor(lvl/4);let x=0;
  if(lvl%5===0){bossLevel();return}
- const UN={2:'Moving platforms ahead!',3:'Candy turrets ahead!',4:'Fire pits ahead!',6:'Bats and chargers join in!',8:'Sawblades ahead!'};if(UN[lvl])say(UN[lvl]);else if(lvl>8&&lvl%5===0)say('Everything gets harder...');
+ const UN={2:'Moving platforms ahead!',3:'Pew-Pew ahead!',4:'Fire burn, ouch!',6:'Squeaky flap-flaps and chargers join in!',8:'metal spinning ouchies ahead!'};if(UN[lvl])say(UN[lvl]);else if(lvl>8&&lvl%5===0)say('Everything gets harder...');
  for(let i=0;i<N;i++){
   const last=i===N-1,w=i?rr(250,380):320;
   plats.push([x,360,w,40]);
