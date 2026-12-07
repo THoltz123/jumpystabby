@@ -16,15 +16,15 @@ p{margin:0;font-size:14px;opacity:.9;text-align:center;padding:0 12px;max-width:
 .sv{display:flex;gap:10px}.sv button{font-size:14px;padding:6px 14px;border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
 .pad{display:none;gap:10px}
 .pad button{width:50px;height:52px;font-size:20px;border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px}
-@media (pointer:coarse){.pad{display:flex}}
+@media (pointer:coarse){.pad{display:flex;justify-content:space-between;width:min(96vw,800px);box-sizing:border-box;padding:0 6px;touch-action:none}.pg{display:flex;gap:10px}.pad button{width:56px;height:60px}#J{width:76px}}.pad button.on{background:rgba(127,127,127,.4)}.pad button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
 <canvas id="c" width="800" height="400" aria-label="The Heroes Wake platformer"></canvas>
-<p>Arrows/A-D move, Space/W jump, X sword, C grenade, V ground pound (kill 5 enemies to charge). Stomp enemies, dodge spikes, collect every gem, then enter the gate. Each level is harder. K saves, L loads (it also auto-saves after every level). Score: gems +100, kills +50 to +1000 (chain kills for up to x5), level clear +500 plus time and heart bonuses, -200 each time you fall.</p>
+<p>Arrows/A-D move, Space/W jump, X sword, C grenade, V ground pound (kill 5 enemies to charge). Stomp enemies, dodge spikes, collect every gem, then enter the gate. Each level is harder. K saves, L loads (it also auto-saves after every level). Controller (Bluetooth or USB, also on phones): stick or D-pad moves, A jumps, X sword, B or right trigger grenade, Y pound, Start saves, hold Back to load. Score: gems +100, kills +50 to +1000 (chain kills for up to x5), level clear +500 plus time and heart bonuses, -200 each time you fall.</p>
 <div class="sv"><button id="SV">Save (K)</button><button id="LD">Load (L)</button></div>
 <div class="lb"><h3>Leaderboard</h3><ol id="lbl"></ol><div class="row"><input id="nm" maxlength="12" placeholder="Your name" autocomplete="off"><button id="PS">Post score</button></div><small id="lbs"></small></div>
-<div class="pad"><button id="L">◀</button><button id="J">▲</button><button id="R">▶</button><button id="X">⚔</button><button id="C">✦</button><button id="V">⤓</button></div>
+<div class="pad"><div class="pg"><button id="L">◀</button><button id="R">▶</button></div><div class="pg"><button id="X">⚔</button><button id="C">✦</button><button id="V">⤓</button><button id="J">▲</button></div></div>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const H=400,R=Math.random,rr=(a,b)=>a+R()*(b-a);
@@ -32,10 +32,129 @@ const hit=(a,b)=>a.x<b[0]+b[2]&&a.x+a.w>b[0]&&a.y<b[1]+b[3]&&a.y+a.h>b[1];
 const NAMES={gem:'Candy gem!',sword:'Sword! Press X to slash',blaster:'+8 grenades (C)',heal:'+1 heart',heart:'Max hearts up!',boots:'Higher jumps!',power:'More damage!',speed:'Faster!'};
 let W,plats,spikes,fires,eshots=[],parts=[],shk=0,ring=null,enemies,items,shots,slash,gate,p,up,keys={},cam=0,lvl=1,state='play',timer=0,msg={t:'',life:0};
 const got=()=>items.filter(i=>i.type==='gem'&&i.got).length,need=()=>items.filter(i=>i.type==='gem').length;
-let score=0,lvlScore=0,combo=0,comboT=0,lvlT=0,pops=[],bonus={tb:0,hb:0},deaths=0,cine=null;
+let score=0,lvlScore=0,combo=0,comboT=0,lvlT=0,pops=[],bonus={tb:0,hb:0},deaths=0,pits=0,cine=null;
+const PITMSG={5:[["GAME OVER",2000],["JUST KIDDING!",3000]],10:[["Seriously? Can you NOT fall in to every pit?!",5000]],50:[["Okay, I'm done...just keep playing...",4000]]};
+const PITQ=[
+ ['“If the blind lead the blind, both shall fall into the ditch.” (Matthew 15:14)','Nobody warned the Bible you’d be doing it solo.'],
+ ['“Whoso diggeth a pit shall fall therein.” (Proverbs 26:27)','The game dug these pits for you. You’re welcome.'],
+ ['Thales fell into a well while gazing at the stars. A servant girl laughed. (Plato)','At least he was looking at something cool. What’s your excuse?'],
+ ['Nietzsche warned that if you gaze into the abyss, the abyss gazes back.','He didn’t mention that it also pulls you in.'],
+ ['“…rising every time we fall.” (Oliver Goldsmith, often credited to Confucius)','By that math, you are extremely glorious.'],
+ ['“Experience keeps a dear school, but fools will learn in no other.” (Ben Franklin)','Your tuition is paid in pits.'],
+ ['“Fall seven times, stand up eight.” (Japanese proverb)','You passed seven a while ago. Show-off.'],
+ ['“Insanity is doing the same thing over and over and expecting different results.”','(Widely misattributed to Einstein.) Whoever said it was watching you.'],
+ ['Archimedes said: give me a place to stand and I will move the Earth.','You can’t even stand on the one you were given.'],
+ ['Isaac Newton supposedly discovered gravity from a falling apple.','You’re out here confirming it. Repeatedly. Thoroughly.'],
+ ['“To err is human; to forgive, divine.” (Alexander Pope)','To fall in the same hole again: also human. Painfully so.'],
+ ['“All hope abandon, ye who enter here.” (Dante’s Inferno, Longfellow translation)','Dante meant hell. Close enough to your pit.'],
+ ['In Aesop’s fable, a goat jumps into a well without looking.','The moral: look before you leap. You skipped that part.'],
+ ['“I have not failed. I’ve just found 10,000 ways that won’t work.” (attributed to Edison)','Your pit count says you’re catching up.'],
+ ['“To be, or not to be, that is the question.” (Hamlet)','The pit has chosen. Not to be.'],
+ ['“Tomorrow, and tomorrow, and tomorrow.” (Macbeth)','You’ll be in a pit by then, too.'],
+ ['“The fault, dear Brutus, is not in our stars, but in ourselves.” (Julius Caesar)','Also, a little bit, in the pit.'],
+ ['“Ay, there’s the rub.” (Hamlet)','The rub is the bottom of the pit.'],
+ ['“A horse! A horse! My kingdom for a horse!” (Richard III)','You’d trade your kingdom for a double jump.'],
+ ['“Once more unto the breach, dear friends, once more.” (Henry V)','Or, in your case, once more unto the pit.'],
+ ['“Some have greatness thrust upon them.” (Twelfth Night)','You had pits thrust upon you.'],
+ ['“Beware the Ides of March.” (Julius Caesar)','And the gap right in front of you.'],
+ ['“If you’re going through hell, keep going.” (attributed to Churchill)','Unless it’s a pit. Then go around.'],
+ ['“The only thing we have to fear is fear itself.” (FDR)','And that pit. Mostly that pit.'],
+ ['“A house divided against itself cannot stand.” (Abraham Lincoln)','Neither can a hero near an edge.'],
+ ['“Veni, vidi, vici.” (Julius Caesar)','You came, you saw, you fell.'],
+ ['“Alea iacta est.” The die is cast. (Julius Caesar)','And so are you, into the pit.'],
+ ['“One small step for man, one giant leap for mankind.” (Neil Armstrong)','Your small step was one giant fall.'],
+ ['“Impossible is a word found only in the dictionary of fools.” (attributed to Napoleon)','Pits, however, seem extremely possible.'],
+ ['“Dust thou art, and unto dust shalt thou return.” (Genesis 3:19)','You return to the ground a lot.'],
+ ['“Yea, though I walk through the valley of the shadow of death.” (Psalm 23)','It says nothing about pits. Rude.'],
+ ['“He brought me up also out of an horrible pit.” (Psalm 40:2)','A line this game takes very personally.'],
+ ['“He who fleeth from the noise of the fear shall fall into the pit.” (Isaiah 24:18)','So running away doesn’t help either.'],
+ ['“He that diggeth a pit shall fall into it.” (Ecclesiastes 10:8)','You didn’t dig it. You just enjoy it.'],
+ ['“Which of you shall have an ass or an ox fallen into a pit?” (Luke 14:5)','Nobody’s pulling you out. Just respawn.'],
+ ['“A journey of a thousand miles begins with a single step.” (Lao Tzu)','Yours ended with a single step. Down.'],
+ ['“It does not matter how slowly you go, as long as you do not stop.” (attributed to Confucius)','You’re not stopping. You’re dropping.'],
+ ['“I know that I know nothing.” (attributed to Socrates)','He also didn’t know where the pit was.'],
+ ['“We are what we repeatedly do.” (Will Durant, often credited to Aristotle)','So you are, officially, a pit enthusiast.'],
+ ['Heraclitus said no one steps in the same river twice.','But you step in the same pit every time.'],
+ ['“We are all in the gutter, but some of us are looking at the stars.” (Oscar Wilde)','You’re looking at the stars from the pit.'],
+ ['“I can resist everything except temptation.” (Oscar Wilde)','Especially the temptation of that gap.'],
+ ['“The report of my death was an exaggeration.” (Mark Twain)','Your death count is not.'],
+ ['“Courage is resistance to fear, mastery of fear.” (Mark Twain)','Courage is also ignoring the giant hole.'],
+ ['“An ounce of prevention is worth a pound of cure.” (Ben Franklin)','A single guardrail is worth a thousand pits.'],
+ ['“Two roads diverged in a wood.” (Robert Frost)','You took the one with the pit.'],
+ ['“It was the best of times, it was the worst of times.” (Charles Dickens)','Mostly the worst. Near the pits.'],
+ ['“Call me Ishmael.” (Herman Melville)','Call you “Frequent Faller.”'],
+ ['“It is a truth universally acknowledged…” (Jane Austen)','…that a hero with a jump button must be in want of a pit.'],
+ ['Tolstoy wrote that every unhappy family is unhappy in its own way.','Every unhappy hero falls into their own pit.'],
+ ['“Double, double toil and trouble.” (Macbeth)','Double, double pit and bubble.'],
+ ['“Alas, poor Yorick! I knew him, Horatio.” (Hamlet)','Alas, poor hero. We knew him well. Many times.'],
+ ['“O Romeo, Romeo! wherefore art thou Romeo?” (Romeo and Juliet)','O Hero, Hero! wherefore art thou in the pit?'],
+ ['“A little learning is a dangerous thing.” (Alexander Pope)','A little jumping is dangerous too.'],
+ ['“And yet it moves.” (attributed to Galileo)','And yet, you keep falling.'],
+ ['“Eureka!” (attributed to Archimedes)','Eureka! I am in a pit again.'],
+ ['“Nothing in life is to be feared, it is only to be understood.” (attributed to Marie Curie)','Pit understanding: expert level unlocked.'],
+ ['“Look before you leap.” (old proverb)','Your motto: leap first, look never.'],
+ ['“Pride goeth before destruction, and an haughty spirit before a fall.” (Proverbs 16:18)','Your pride goeth before the pit.'],
+ ['“Curiosity killed the cat.” (old proverb)','The pit was curious about you.'],
+ ['“Fool me once, shame on you; fool me twice, shame on me.” (old proverb)','Fool me thirty times, shame on the pit.'],
+ ['“Errare humanum est, perseverare diabolicum.” (Latin proverb)','To err is human; to persist is diabolical. You’re diabolical.'],
+ ['“Carpe diem.” Seize the day. (Horace)','You seized the pit instead.'],
+ ['“Memento mori.” Remember you must die.','You’re working through that one nicely.'],
+ ['“Cogito, ergo sum.” I think, therefore I am. (Descartes)','I jump, therefore I fall.'],
+ ['“Per aspera ad astra.” Through hardships to the stars.','Through pits to… more pits.'],
+ ['“Festina lente.” Make haste slowly. (Latin proverb)','You prefer “festina falling.”'],
+ ['Sun Tzu said the best victory is winning without fighting.','The pit won without fighting. Well played, pit.'],
+ ['Roman arenas had trapdoors under the floor.','You brought your own.'],
+ ['Castles dug moats to keep people out.','You’re the only one who jumps in on purpose.'],
+ ['The Greeks needed a giant wooden horse to get into Troy.','You only need a pit.'],
+ ['“Oubliette” is French for “forgotten place.”','Your pits are unforgettable.'],
+ ['The Mariana Trench is about 11 kilometers deep.','Your pits are more… cozy.'],
+ ['The Kola Superdeep Borehole in Russia is about 12 kilometers deep.','You’re doing your own research, one pit at a time.'],
+ ['“Down, down, down. Would the fall never come to an end?” (Alice in Wonderland)','Same question, new pit.'],
+ ['Newton: every action has an equal and opposite reaction.','Yours is usually “ow.”'],
+ ['Einstein: time slows down near massive objects.','That’s why falls feel so long. Science!'],
+ ['Terminal velocity for a falling person is about 120 mph.','You never get close. The pits are too short.'],
+ ['Gravity is just a theory.','A theory you keep supporting with fresh evidence.'],
+ ['The Leaning Tower of Pisa leans because of soft soil.','You lean because of soft judgment.'],
+ ['Archaeologists dig holes for a living.','You’re just here for the thrill of falling in.'],
+ ['A mole digs a tunnel in minutes.','You fall into one in seconds. Efficient.'],
+ ['Engineers call it a “hazard.”','Players call it “that stupid pit.”'],
+ ['“The floor is lava” is a game.','“The floor is missing” is your game.'],
+ ['Fun fact: pits are 100% fatal to confidence.','Fun fact: also 100% fatal to your streak.'],
+ ['The pit has been waiting for you.','Patiently. Silently. With a very long memory.'],
+ ['Wise people learn from their mistakes.','Wiser people learn from other people’s pits.'],
+ ['Ancient Egyptians built pyramids with ramps.','You can’t even cross a ramp-less gap.'],
+ ['Hole-y cow!','That’s the pit-iful sound of your hero.'],
+ ['What do you call a hero who loves pits?','A fall guy.'],
+ ['Why did the hero fall into the pit?','To get to the other side. Of the respawn screen.'],
+ ['Marco Polo crossed deserts and mountains.','You can’t cross a gap.'],
+ ['Hannibal crossed the Alps with elephants.','You can’t cross a gap with a jump button.'],
+ ['Lewis and Clark crossed a continent.','You can’t cross a stage.'],
+ ['Magellan’s expedition sailed around the world.','You can’t sail over a pit.'],
+ ['Neil Armstrong landed on the Moon.','You can’t land on the other side of that pit.'],
+ ['The Wright brothers learned to fly in 1903.','You have a jump button and it’s still not enough.'],
+ ['Ben Franklin reportedly flew a kite in a storm.','You’re still not flying across the gap.'],
+ ['Evel Knievel jumped buses on a motorcycle.','You can’t clear a small hole on foot.'],
+ ['Birds jump off cliffs and fly.','You jump off cliffs and… don’t.'],
+ ['The Earth has a molten core.','You have a much shorter fall. Be grateful.'],
+ ['Deep Dive Dubai is the deepest pool, about 60 meters.','Your pits are shallower but way less fun.'],
+ ['Sinkholes swallow whole houses.','You’re only swallowed by a small hole. Be grateful.'],
+ ['Ancient hunters dug pit traps for animals.','In this story, you’re the animal.'],
+ ['The word “pitfall” literally means a pit used as a trap.','It was literally designed for this.'],
+ ['Dictionaries define “pitfall” as a hidden danger.','Yours is hidden in plain sight.'],
+ ['Gravity is always on.','You’re the one who keeps forgetting.'],
+ ['Ice has a rating: slippery.','Pits have a rating: final.'],
+ ['Some pits are just character building.','You’re building the whole cast.'],
+ ['“Try, try, try again.” (William Edward Hickson)','Try, try, and fall again.'],
+ ['“Rome wasn’t built in a day.” (old proverb)','Neither was your pit collection.'],
+ ['“Don’t put all your eggs in one basket.” (Don Quixote)','Don’t put all your jumps in one pit.'],
+ ['“The early bird catches the worm.” (old proverb)','The early hero catches the pit.'],
+ ['“Every cloud has a silver lining.” (old proverb)','Every pit has a bottom. Also checkpoints.']];
+let pitBag=[];
+function nextQ(){if(!pitBag.length){pitBag=PITQ.map((_,i)=>i);for(let i=pitBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pitBag[i],pitBag[j]]=[pitBag[j],pitBag[i]]}}return PITQ[pitBag.pop()]}
+function pitCine(){const m=PITMSG[pits]||(pits>=20&&pits%10===0?(q=>[[q[0],4500],[q[1],3500]])(nextQ()):null);if(!m)return;if(state==='cine')cine.steps.push(...m);else cineStart(m.map(s=>s.slice()))}
 function cineStart(steps){state='cine';cine={steps,i:0,until:performance.now()+steps[0][1]}}
 function pts(n,x,y,k){if(k){combo=comboT>0?Math.min(combo+1,5):1;comboT=120;n*=combo}score+=n;pops.push({x,y,t:40,s:'+'+n+(k&&combo>1?' x'+combo:'')})}
-function newGame(){score=lvlScore=combo=lvlT=deaths=0;cine=null;pops=[];lvl=1;up={maxhp:3,jump:11.5,spd:4,pow:1};p={x:40,y:300,w:22,h:30,vx:0,vy:0,on:false,f:1,hp:3,inv:0,sword:false,ammo:0,cd:0,sx:40,sy:300};build();state='play'}
+function newGame(){score=lvlScore=combo=lvlT=deaths=pits=0;cine=null;pops=[];lvl=1;up={maxhp:10,jump:11.5,spd:4,pow:1};p={x:40,y:300,w:22,h:30,vx:0,vy:0,on:false,f:1,hp:10,inv:0,sword:false,ammo:0,cd:0,sx:40,sy:300};build();state='play'}
 function build(){
  plats=[];spikes=[];fires=[];enemies=[];items=[];shots=[];eshots=[];parts=[];slash=null;
  const N=Math.min(5+lvl,13),tier=Math.floor(lvl/4);let x=0;
@@ -70,6 +189,13 @@ function build(){
   if(last){gate=[x+w-60,300,30,60];W=x+w+80}
   x+=w+Math.min(rr(55,75)+lvl*7,135);
  }
+ if(lvl>=2)for(const q of plats.slice()){
+  if(q.m||q[3]!==16||q[2]<70||q[0]<300||R()>=Math.min(.25+lvl*.05,.6))continue;
+  const w=q[2],r=R(),n=1+(lvl/4|0);let e;
+  if(lvl>=3&&r<.25){const tx=q[0]+rr(8,w-30);e={x:tx,y:q[1]-22,w:22,h:22,x0:tx,x1:tx,d:1,hp:2+(lvl/8|0),tur:true,rate:Math.max(150-lvl*5,60),vy:0,t:rr(0,80)|0,sp:0,fl:0,gy:q[1]-22}}
+  else if(lvl>=6&&r<.45)e={x:q[0]+rr(4,w-30),y:q[1]-24,w:26,h:24,x0:q[0]+2,x1:q[0]+w-28,d:-1,hp:2+(lvl/8|0),chg:true,vy:0,t:0,sp:.7,fl:0,gy:q[1]-24};
+  else e={x:q[0]+rr(4,w-26),y:q[1]-22,w:22,h:22,x0:q[0]+2,x1:q[0]+w-24,d:R()<.5?-1:1,hp:n,hop:lvl>=3&&R()<.4,vy:0,t:rr(0,80)|0,sp:Math.min(.8+lvl*.12,2.2)*.8,fl:0,gy:q[1]-22};
+  enemies.push(e)}
  let gc=need();for(const it of items){if(gc>=3)break;if(it.type!=='gem'&&!(lvl===1&&it.type==='sword')){it.type='gem';gc++}}
 }
 function puff(x,y,n,c){for(let i=0;i<n;i++)parts.push({x,y,vx:rr(-2.5,2.5),vy:rr(-3.5,-.5),life:rr(15,30)|0,c})}
@@ -99,10 +225,9 @@ function bossLevel(){
  items.push({x:170,y:250,type:'blaster',got:false},{x:730,y:250,type:'heal',got:false});
  if(lvl%10===0)items.push({x:450,y:175,type:['heart','boots','power','speed'][n/2%4|0],got:false});
  say('BOSS '+n+': Gumdrop King'+(n>1?' ('+Math.round((df-1)*100)+'% tougher)':'')+' + '+(['a crown','a beard','wings','an afro','a top hat','a monocle & mustache','a cape','a halo','sunglasses & party hats','a jetpack & propeller'][n-1]||'EVEN MORE hats'))}
-function hurt(n){if(p.inv>0||state!=='play')return;p.hp-=n;puff(p.x+11,p.y+15,10,'#e63946');p.inv=90;p.vy=-6;if(p.hp<=0){p.hp=up.maxhp;p.x=p.sx;p.y=p.sy;p.vx=0;p.vy=0;p.inv=120;score=Math.max(0,score-200);say('Back on your feet! -200 points');deaths++;
-  if(deaths===10)cineStart([["GAME OVER",2000],["JUST KIDDING!",3000]]);
-  else if(deaths===20)cineStart([["Seriously? Can you NOT fall in to every pit?!",5000]]);
-  else if(deaths===50)cineStart([["Okay, I'm done...just keep playing...",4000]])}}
+function hurt(n){if(p.inv>0||state!=='play')return;p.hp-=n;puff(p.x+11,p.y+15,10,'#e63946');p.inv=90;p.vy=-6;if(p.hp<=0){deaths++;score=Math.max(0,score-200);combo=0;Object.assign(p,{hp:up.maxhp,x:p.sx,y:p.sy,vx:0,vy:0,inv:120,ride:null,pound:false});slash=null;
+  const st=[['😢',1800,'cry']];
+  cineStart(st)}}
 function dmg(e,n){if(e.saw)return;e.hp-=n;if(e.hp<=0){puff(e.x+e.w/2,e.y+e.h/2,e.boss?40:12,'#fff');pts(e.boss?1000:(e.fly||e.chg||e.tur)?100:e.hop?75:50,e.x+e.w/2,e.y,1);if(e.boss)say('Boss defeated! Gate open');p.kills=Math.min(5,(p.kills||0)+1);if(p.kills===5)say('Ground pound ready! Press V')}e.fl=8;if(e.hp<=0)e.dead=true}
 function sword(){if(state!=='play'||!p.sword||p.cd>0)return;p.cd=18;slash={t:8};const b={x:p.f>0?p.x+p.w:p.x-38,y:p.y-4,w:38,h:p.h+8};for(const e of enemies)if(!e.dead&&hit(b,[e.x,e.y,e.w,e.h]))dmg(e,up.pow+1)}
 function blast(){if(state!=='play'||p.ammo<1||p.cd>0)return;p.ammo--;p.cd=30;shots.push({x:p.x+p.w/2,y:p.y+10,vx:p.f*6+p.vx*.5,vy:-8.5,fuse:3000})}
@@ -111,28 +236,45 @@ function boom(s){puff(s.x,s.y,28,'#ff9f43');puff(s.x,s.y,14,'#ffd23f');puff(s.x,
  for(const e of enemies)if(!e.dead&&Math.hypot(e.x+e.w/2-s.x,e.y+e.h/2-s.y)<95)dmg(e,3+up.pow);
  eshots=eshots.filter(o=>Math.hypot(o.x-s.x,o.y-s.y)>95)}
 const SKEY='heroeswake_save';
-function save(auto){if(state!=='play')return;try{localStorage.setItem(SKEY,JSON.stringify({lvl,deaths,score:lvlScore,up,p:{hp:p.hp,sword:p.sword,ammo:p.ammo,kills:p.kills||0}}));say(auto?'Progress saved':'Game saved at level '+lvl)}catch(e){say('Saving is unavailable here')}}
+function save(auto){if(state!=='play')return;try{localStorage.setItem(SKEY,JSON.stringify({lvl,deaths,pits,score:lvlScore,up,p:{hp:p.hp,sword:p.sword,ammo:p.ammo,kills:p.kills||0}}));say(auto?'Progress saved':'Game saved at level '+lvl)}catch(e){say('Saving is unavailable here')}}
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(SKEY))}catch(e){}if(!d){say('No saved game found');return}
- lvl=d.lvl;deaths=d.deaths||0;cine=null;score=lvlScore=d.score||0;combo=lvlT=0;pops=[];up=d.up;p={x:40,y:300,w:22,h:30,vx:0,vy:0,on:false,f:1,hp:Math.min(d.p.hp,up.maxhp),inv:60,sword:d.p.sword,ammo:d.p.ammo,cd:0,sx:40,sy:300,kills:d.p.kills};cam=0;build();state='play';say('Game loaded: level '+lvl)}
+ lvl=d.lvl;deaths=d.deaths||0;pits=d.pits||0;cine=null;score=lvlScore=d.score||0;combo=lvlT=0;pops=[];up=d.up;p={x:40,y:300,w:22,h:30,vx:0,vy:0,on:false,f:1,hp:Math.min(d.p.hp,up.maxhp),inv:60,sword:d.p.sword,ammo:d.p.ammo,cd:0,sx:40,sy:300,kills:d.p.kills};cam=0;build();state='play';say('Game loaded: level '+lvl)}
+const gpad={l:false,r:false,j:false,prev:[],hold:0};
+function pollPad(){const gs=navigator.getGamepads?navigator.getGamepads():[];let c=null;for(const x of gs)if(x&&x.connected){c=x;break}
+ if(!c){gpad.l=gpad.r=gpad.j=false;gpad.prev=[];gpad.hold=0;return}
+ const b=i=>!!(c.buttons[i]&&c.buttons[i].pressed),ax=c.axes[0]||0,ay=c.axes[1]||0;
+ gpad.l=ax<-.4||b(14);gpad.r=ax>.4||b(15);gpad.j=b(0)||b(12)||ay<-.6;
+ const n=[b(2),b(1)||b(7)||b(5),b(3)||b(4),b(9),b(0)],o=gpad.prev;
+ if(n[0]&&!o[0])sword();if(n[1]&&!o[1])blast();if(n[2]&&!o[2])pound();if(n[3]&&!o[3]){if(state==='over')newGame();else save()}
+ if(n[4]&&!o[4]&&state==='over')newGame();
+ gpad.hold=b(8)?gpad.hold+1:0;if(gpad.hold===60)load();
+ gpad.prev=n}
+addEventListener('gamepadconnected',()=>say('Controller connected'));
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();keys[k]=true;if(k===' '||k.startsWith('arrow'))e.preventDefault();
  if(k==='k')save();if(k==='l')load();if(k==='x')sword();if(k==='c')blast();if(k==='v'||k==='arrowdown'||k==='s')pound();if(k==='enter'&&state==='over')newGame()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-[['L','arrowleft'],['R','arrowright'],['J',' ']].forEach(([id,k])=>{const b=document.getElementById(id);
- b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});
- ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-document.getElementById('X').addEventListener('pointerdown',e=>{e.preventDefault();sword()});
-document.getElementById('C').addEventListener('pointerdown',e=>{e.preventDefault();blast()});
-document.getElementById('V').addEventListener('pointerdown',e=>{e.preventDefault();pound()});
+const touch={l:false,r:false,j:false};
+(function(){const pad=document.querySelector('.pad'),ptr=new Map();
+ const at=(x,y)=>{const el=document.elementFromPoint(x,y),b=el&&el.closest?el.closest('.pad button'):null;return b?b.id:null};
+ const fire={X:()=>sword(),C:()=>blast(),V:()=>pound()};
+ const sync=()=>{const ids=[...ptr.values()];touch.l=ids.includes('L');touch.r=ids.includes('R');touch.j=ids.includes('J');pad.querySelectorAll('button').forEach(b=>b.classList.toggle('on',ids.includes(b.id)))};
+ const set=e=>{const id=at(e.clientX,e.clientY);if(id===ptr.get(e.pointerId))return;if(id){ptr.set(e.pointerId,id);if(fire[id])fire[id]()}else ptr.delete(e.pointerId);sync()};
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(_){}set(e)});
+ pad.addEventListener('pointermove',e=>{if(ptr.has(e.pointerId)||e.pressure>0)set(e)});
+ const end=e=>{ptr.delete(e.pointerId);sync()};
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pad.addEventListener(ev,end));
+ addEventListener('blur',()=>{ptr.clear();sync()});
+ pad.addEventListener('contextmenu',e=>e.preventDefault())})();
 cv.addEventListener('pointerdown',()=>{if(state==='over')newGame()});
 document.getElementById('SV').addEventListener('click',e=>{save();e.currentTarget.blur()});document.getElementById('LD').addEventListener('click',e=>{load();e.currentTarget.blur()});
 function upd(){
- const now=performance.now(),dt=Math.min(50,now-(upd.l||now));upd.l=now;
+ const now=performance.now(),dt=Math.min(50,now-(upd.l||now));upd.l=now;pollPad();
  if(msg.life>0)msg.life--;if(comboT>0&&--comboT===0)combo=0;
  if(state==='clear'){if(--timer<=0){lvl++;lvlT=0;Object.assign(p,{x:40,y:300,vx:0,vy:0,sx:40,sy:300,inv:60,ride:null});p.hp=Math.min(p.hp+1,up.maxhp);build();state='play';lvlScore=score;save(true);post(true)}return}
  if(state==='cine'){if(performance.now()>=cine.until){if(++cine.i>=cine.steps.length){state='play';cine=null}else cine.until=performance.now()+cine.steps[cine.i][1]}return}
  if(state!=='play')return;
  for(const q of plats)if(q.m){const m=q.m;m.a+=m.sp;const v=Math.sin(m.a)*m.r,nx=m.h?m.c+v:q[0],ny=m.h?q[1]:m.c+v,dx=nx-q[0],dy=ny-q[1];if(p.ride===q){p.x+=dx;p.y+=dy}q[0]=nx;q[1]=ny}
- const l=keys.arrowleft||keys.a,r=keys.arrowright||keys.d,j=keys[' ']||keys.w||keys.arrowup;
+ const l=keys.arrowleft||keys.a||gpad.l||touch.l,r=keys.arrowright||keys.d||gpad.r||touch.r,j=keys[' ']||keys.w||keys.arrowup||gpad.j||touch.j;
  p.vx=((r?1:0)-(l?1:0))*up.spd;if(p.vx)p.f=p.vx>0?1:-1;
  if(j&&p.on){p.vy=-up.jump;p.on=false;puff(p.x+11,p.y+30,5,'#fff9')}
  if(p.inv>0)p.inv--;if(p.cd>0)p.cd--;lvlT++;
@@ -143,14 +285,14 @@ function upd(){
  for(const q of plats)if(hit(p,q)){
   if(q[3]<30&&!(p.vy>0&&oy+p.h<=q[1]+1))continue;
   if(p.vy>0){if(p.vy>3){p.sq=1;puff(p.x+11,q[1],6,'#fff9')}p.y=q[1]-p.h;p.on=true;p.ride=q;if(p.pound){p.pound=false;shock()}}else p.y=q[1]+q[3];p.vy=0}
- if(p.y>H+60){p.inv=0;hurt(99);p.x=p.sx;p.y=p.sy;p.vy=0}
+ if(p.y>H+60){p.inv=0;pits++;hurt(1);p.x=p.sx;p.y=p.sy;p.vy=0;pitCine()}
  else if(p.on&&p.y>=330&&plats.some(q=>q[3]>30&&p.x>q[0]+25&&p.x+p.w<q[0]+q[2]-25)&&!spikes.some(s=>Math.abs(s[0]-p.x)<70)){p.sx=p.x;p.sy=p.y}
  for(const s of spikes)if(hit(p,s))hurt(1);
  for(const f of fires){f.t=(f.t+1)%150;if(f.t>=90&&f.t<140&&hit(p,[f.x,270,f.w,90]))hurt(1)}
  for(const e of enemies){
   if(e.dead)continue;
   e.x+=e.d*(e.cur||e.sp);if(e.x<e.x0){e.x=e.x0;e.d=1}if(e.x>e.x1){e.x=e.x1;e.d=-1}
-  if(e.hop){e.t++;if(e.t>80&&e.y>=338){e.vy=-8;e.t=0}e.vy+=.5;e.y+=e.vy;if(e.y>=338){e.y=338;e.vy=0}}
+  if(e.hop){const G=e.gy||338;e.t++;if(e.t>80&&e.y>=G){e.vy=-8;e.t=0}e.vy+=.5;e.y+=e.vy;if(e.y>=G){e.y=G;e.vy=0}}
   if(e.fly){e.t++;e.y=e.by+Math.sin(e.t*.06)*40}
   if(e.chg){e.cur=(Math.abs(p.x-e.x)<230&&Math.abs(p.y-e.y)<60)?(e.d=p.x>e.x?1:-1,e.sp*3):e.sp}
   if(e.tur){e.t++;e.d=p.x>e.x?1:-1;if(e.t>e.rate&&Math.abs(p.x-e.x)<380){e.t=0;eshots.push({x:e.x+11,y:e.y+9,vx:e.d*Math.min(3+lvl*.1,5),life:150})}}
@@ -204,39 +346,70 @@ const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x*PX,y*PX,w*PX,h*PX)};
 function PL(x0,y0,x1,y1,c,th){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);th=th||1;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let er=dx+dy;for(;;){P(x0-(th>>1),y0,th,1,c);if(x0===x1&&y0===y1)break;const e2=2*er;if(e2>=dy){er+=dy;x0+=sx}if(e2<=dx){er+=dx;y0+=sy}}}
 function blob(hw,h,c,dk,st){const dh=Math.round(h*.55);
  for(let r=st;r<h;r++){const y=r-h,hf=r<dh?Math.max(1,Math.round(hw*Math.sqrt(1-((dh-r-.5)/dh)**2))):hw;
-  if(r===st||r===h-1)P(-hf,y,2*hf+1,1,dk);else{P(-hf,y,1,1,dk);P(hf,y,1,1,dk);P(-hf+1,y,2*hf-1,1,c)}}
+  if(r===st||r===h-1)P(-hf,y,2*hf+1,1,dk);else{P(-hf,y,1,1,dk);P(hf,y,1,1,dk);P(-hf+1,y,2*hf-1,1,c);if(r>h*.7)P(-hf+1,y,2*hf-1,1,'#0000002b')}}
  P(-hw+2,-h+dh-1,2,1,'#ffffff88')}
-function eyes(y0){P(-3,y0,2,2,'#fff');P(1,y0,2,2,'#fff');P(-2,y0+1,1,1,'#222');P(2,y0+1,1,1,'#222')}
+const PAL={ball:[['#5fd068','#a9f0a8','#1f6b2e'],['#ff8fb8','#ffe3ee','#8a2455'],['#6cc3ff','#d6f0ff','#1d4f8a']],gum:[['#ff9f43','#ffd0a0','#9a4d0a'],['#ff5d7d','#ffb3c4','#8a1f3a'],['#ffd23f','#fff0a0','#8a6a00']]};
+const eDk=(fl,hp,d)=>fl?'#cfd6e4':hp>1?'#2b1b4a':d;
+/* rolling swirl-candy ball: the pattern turns with distance travelled */
+function ball(e,pa,fl,hp){const c=fl?'#fff':pa[0],lt=fl?'#eee':pa[1],dk=eDk(fl,hp,pa[2]),rot=e.x/11,f=e.d||1;
+ for(let y=-11;y<=-1;y++)for(let x=-5;x<=5;x++){const d=Math.hypot(x,y+6);if(d>5.4)continue;
+  const b=Math.floor((Math.atan2(y+6,x)-rot+d*.55)/(Math.PI/3));P(x,y,1,1,d>4.4?dk:(b%2+2)%2?lt:c)}
+ P(-3,-9,1,1,'#ffffffaa');const ex=f>0?1:-3;P(ex,-7,1,1,'#1a1a2e');P(ex+2,-7,1,1,'#1a1a2e');P(ex-1,-8,2,1,dk);P(ex+2,-8,2,1,dk)}
+/* gummy bear hopper: arms up in the air, crouches before a jump */
+function gummy(e,pa,fl,hp){const c=fl?'#fff':pa[0],lt=fl?'#eee':pa[1],dk=eDk(fl,hp,pa[2]),air=e.y<(e.gy||338)-1,sq=!air&&e.t>70,h=sq?1:0,ay=air?-9:sq?-4:-6;
+ const pt=[[-3,-10+h,7,5],[-4,-11+h,2,2],[3,-11+h,2,2],[-3,-6+h,7,4],[-5,ay,2,3],[4,ay,2,3],sq?[-5,-2,4,2]:air?[-3,-3,3,2]:[-3,-2,3,2],sq?[2,-2,4,2]:air?[1,-3,3,2]:[1,-2,3,2]];
+ for(const q of pt)P(q[0]-1,q[1]-1,q[2]+2,q[3]+2,dk);for(const q of pt)P(q[0],q[1],q[2],q[3],c);
+ P(-1,-5+h,3,2,lt);P(-2,-9+h,1,2,'#ffffffaa');P(1,-8+h,2,1,lt);P(0,-9+h,1,1,'#1a1a2e');P(2,-9+h,1,1,'#1a1a2e');P(1,-8+h,1,1,'#7a3a1a')}
+/* red candy bull: 4-leg gallop, steam when charging */
+function bull(e,fl,hp,fa){const c=fl?'#fff':'#e63946',dk=eDk(fl,hp,'#7a1020'),ch=e.cur>e.sp,b=ch?fa&1:0;
+ [-6,-3,0,3].forEach((x,i)=>{const l=ch&&((fa+i)&1)?1:0;P(x,-4-l,2,4,dk);P(x,-4-l,1,3,c)});
+ P(-7,-10-b,10,7,dk);P(-6,-9-b,8,5,c);P(-6,-5-b,8,1,'#00000033');P(-4,-8-b,2,2,'#ffffff55');
+ P(2,-11-b,5,6,dk);P(3,-10-b,3,4,c);P(3,-14-b,1,3,'#fff');P(6,-14-b,1,3,'#fff');P(4,-15-b,1,1,'#fff');
+ P(3,-9-b,3,1,'#1a1a2e');P(5,-8-b,1,1,'#fff');P(6,-6-b,1,2,'#ffd23f');P(-9,-9-b,2,1,dk);P(-10,-10-b,1,1,dk);
+ if(ch){P(8+b*2,-8-(fa>>1),1,1,'#fffc');P(10+b,-9,1,1,'#fff8')}}
+/* gumball cannon: glass dome full of gumballs, recoils when it fires */
+function cannon(e,fl,hp){const dk=eDk(fl,hp,'#2b2638'),rc=e.t<5?-1:0;
+ P(3+rc,-8,7,3,dk);P(4+rc,-7,6,1,'#9a95a8');if(e.t<3)P(10,-9,3,4,'#ffd23f');
+ P(-5,-4,11,4,dk);P(-4,-3,9,2,fl?'#fff':'#7b6d8d');P(-2,-3,1,1,'#1a1a2e');P(1,-3,1,1,'#1a1a2e');P(-6,-2,2,2,dk);P(5,-2,2,2,dk);
+ P(-4,-11,9,8,dk);P(-3,-10,7,6,fl?'#fff':'#bfe9ff');
+ if(!fl){P(-2,-7,2,2,'#ff5d7d');P(0,-8,2,2,'#ffd23f');P(1,-6,2,2,'#5fd068');P(-3,-9,2,2,'#6cc3ff');P(2,-9,1,2,'#ff9f43')}
+ P(-3,-10,1,3,'#ffffffcc')}
+/* candy bat: scalloped wings with bones, tall ears, fangs */
+function bat(e,fl,hp,fa){const c=fl?'#fff':'#c77dff',dk=eDk(fl,hp,'#5a2a8a'),wy=[-5,-1,3,-1][fa];
+ for(let k=1;k<=8;k++){const y=-7+Math.round(wy*k/8),h=5-(k%3===0?2:0)-(k>6?1:0);for(const s of[1,-1]){const x=s*(2+k);P(x,y,1,h,fl?'#eee':'#8d4fd1');P(x,y,1,k%3===0?h:1,dk)}}
+ P(-2,-9,5,6,dk);P(-1,-8,3,4,c);P(0,-6,1,2,'#e8c8ff');P(-2,-11,1,3,dk);P(2,-11,1,3,dk);
+ P(-1,-7,1,1,'#ff3b6b');P(1,-7,1,1,'#ff3b6b');P(-1,-4,1,1,'#fff');P(1,-4,1,1,'#fff');P(-1,-2,1,1,dk);P(1,-2,1,1,dk)}
+/* realistic fire: layered flame tongues with flicker and sway, additive glow, rising sparks and smoke */
+function drawFire(f){const T=performance.now()/1000,t=f.t,w=f.w;
+ let I=0;if(t>=55&&t<90)I=.1+(t-55)/35*.2;else if(t>=90&&t<140)I=Math.min(1,.3+(t-90)/5,(140-t)/10+.3);else if(t>=140)I=.3*(150-t)/10;
+ g.fillStyle='#24120d';g.fillRect(f.x,352,w,8);g.fillStyle='#3a1a12';g.fillRect(f.x+2,352,w-4,3);
+ for(let k=0;k<6;k++){const pu=.5+.5*Math.sin(T*3+k*2.1+f.x),x=f.x+4+((k*37+f.x)%(w-8));g.fillStyle='rgba(255,'+(90+pu*80|0)+',20,'+(.35+.5*pu+I*.3).toFixed(2)+')';g.fillRect(Math.round(x),355+(k%2)*2,2,2)}
+ if(I<=.02)return;
+ const H=90*I,cols=['rgba(220,40,0,.9)','rgba(255,110,0,.9)','rgba(255,196,40,.9)','rgba(255,250,200,.95)'],N=5;
+ g.save();g.globalCompositeOperation='lighter';
+ const gl=g.createRadialGradient(f.x+w/2,360-H*.35,2,f.x+w/2,360-H*.35,H*.9+20);gl.addColorStop(0,'rgba(255,140,30,'+(.38*I).toFixed(2)+')');gl.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gl;g.fillRect(f.x-70,360-H*1.4,w+140,H*1.5+10);
+ for(let L=0;L<4;L++){g.fillStyle=cols[L];const sc=[1,.78,.55,.3][L];
+  for(let i=0;i<N;i++){const cx=f.x+w*(i+.5)/N,fk=.55+.45*Math.sin(T*9+i*2.3+L*.7)*Math.sin(T*5.3+i*1.1),mid=1-Math.abs(i-(N-1)/2)/(N/2)*.45,
+    h=H*sc*(i%2?.8:1)*mid*(.7+.3*fk),bw=w/N*(.95-.15*L),sw=Math.sin(T*6+i*1.7+L)*w*.14;
+   g.beginPath();g.moveTo(cx-bw,360);g.bezierCurveTo(cx-bw*1.1,360-h*.35,cx+sw*.4-bw*.4,360-h*.65,cx+sw,360-h);
+   g.bezierCurveTo(cx+sw*.4+bw*.4,360-h*.65,cx+bw*1.1,360-h*.35,cx+bw,360);g.closePath();g.fill()}}
+ g.restore();
+ for(let k=0;k<8;k++){const ph=(T*1.1+k*.37+f.x*.013)%1,x=f.x+w*(.15+((k*.37)%.7))+Math.sin(ph*7+k)*7,y=360-ph*(H+30);g.fillStyle='rgba(255,'+(170+ph*60|0)+',80,'+((1-ph)*I).toFixed(2)+')';g.fillRect(Math.round(x),Math.round(y),2,2)}
+ if(I>.5)for(let k=0;k<3;k++){const ph=(T*.5+k*.33+f.x*.01)%1,x=f.x+w/2+Math.sin(ph*5+k*2)*10,y=360-H-ph*50;g.fillStyle='rgba(50,40,45,'+(.16*(1-ph)*I).toFixed(2)+')';g.beginPath();g.arc(x,y,8+ph*14,0,6.283);g.fill()}}
+function shadow(cx,feet,w){let fy=null;for(const q of plats)if(cx>q[0]&&cx<q[0]+q[2]&&q[1]>=feet-3&&(fy===null||q[1]<fy))fy=q[1];if(fy===null)return;const d=Math.min(1,(fy-feet)/120),ww=Math.round(w*(1-d*.6)/2)*2;if(ww<4)return;g.fillStyle='rgba(30,10,50,'+(.3*(1-d*.7)).toFixed(2)+')';const x=Math.round(cx/2)*2;g.fillRect(x-ww/2,Math.round(fy/2)*2,ww,2);g.fillRect(x-ww/2+2,Math.round(fy/2)*2+2,ww-4,2)}
 function drawE(e){
- const t=performance.now()/1000,f=e.d||1,fa=(t*8+(e.x0||0)*.37|0)%4,wob=fa>>1;
- let c='#5fd068',dk='#1f6b2e';
- if(e.hop){c='#ff9f43';dk='#9a4d0a'}else if(e.fly){c='#c77dff';dk='#5a2a8a'}else if(e.chg){c='#e63946';dk='#7a1020'}else if(e.tur){c='#7b6d8d';dk='#2b2638'}else if(e.boss){c=bossCol(e,t);dk='#2b1b4a'}
- if(e.hp>1&&!e.boss)dk='#2b1b4a';
- if(e.fl>0){c='#fff';dk='#cfd6e4'}
+ const t=performance.now()/1000,f=e.d||1,fa=(t*8+(e.x0||0)*.37|0)%4,fl=e.fl>0,v=(((e.x0||0)/10)|0)%3;
+ shadow(e.x+e.w/2,e.y+e.h,e.boss?72:e.fly?14:e.w+4);
  g.save();g.translate(Math.round((e.x+e.w/2)/PX)*PX,Math.round((e.y+e.h)/PX)*PX);
- if(e.boss){
+ if(e.boss){let c=bossCol(e,t),dk='#2b1b4a';if(fl){c='#fff';dk='#cfd6e4'}
   bossBack(e,t);blob(16,35,c,dk,0);
   g.fillStyle='#ffd23f';g.fillRect(-18,-e.h-8,36,10);for(let k=-1;k<=1;k++)g.fillRect(k*14-3,-e.h-16,6,8);
   g.fillStyle='#fff';g.fillRect(-18,-e.h+12,13,13);g.fillRect(5,-e.h+12,13,13);
   g.fillStyle='#222';g.fillRect(f>0?-9:-17,-e.h+16,5,7);g.fillRect(f>0?14:6,-e.h+16,5,7);g.fillRect(-18,-e.h+8,36,3);
   bossFront(e,f,t)}
- else{
-  g.scale(f,1);
-  if(e.fly){const wy=[-4,-1,3,-1][fa];
-   for(let k=1;k<=6;k++){const y=-7+Math.round(wy*k/6);for(const s of[1,-1]){P(s*(2+k)-(s<0?0:0),y,1,k<5?3:2,'#8d4fd1');P(s*(2+k),y,1,1,dk)}}
-   P(-2,-8,5,6,dk);P(-1,-7,3,4,c);P(-2,-10,1,2,dk);P(2,-10,1,2,dk);P(-1,-6,1,1,'#ff3b6b');P(1,-6,1,1,'#ff3b6b');P(0,-3,1,1,'#fff')}
-  else if(e.tur){
-   P(-5,-11,11,11,dk);P(-4,-10,9,9,c);P(-4,-10,1,1,'#fff8');P(4,-10,1,1,'#fff8');P(-4,-2,1,1,'#fff8');P(4,-2,1,1,'#fff8');
-   const rc=e.t<5?-1:0;P(4+rc,-8,7,3,'#444');P(4+rc,-8,7,1,'#777');if(e.t<3)P(11,-8,2,3,'#ffd23f');
-   P(-3,-6,2,2,'#fff');P(0,-6,2,2,'#fff');P(-2,-5,1,1,'#222');P(1,-5,1,1,'#222')}
-  else if(e.chg){
-   blob(6,12,c,dk,fa&1);P(-4,-13,1,2,'#fff');P(4,-13,1,2,'#fff');
-   eyes(-7);P(-4,-8,2,1,'#222');P(2,-8,2,1,'#222');P(-2,-3,5,1,'#fff')}
-  else if(e.hop){const air=e.y<337,sq=!air&&e.t>70;
-   if(air)blob(4,14,c,dk,0);else blob(6,sq?9:11,c,dk,sq?0:wob);
-   eyes(air?-8:sq?-5:-6)}
-  else{blob(5,11,c,dk,wob);eyes(-6)}
- }
+ else{g.scale(f,1);
+  if(e.fly)bat(e,fl,e.hp,fa);else if(e.tur)cannon(e,fl,e.hp);else if(e.chg)bull(e,fl,e.hp,fa);
+  else if(e.hop)gummy(e,PAL.gum[v],fl,e.hp);else{g.scale(f,1);ball(e,PAL.ball[v],fl,e.hp)}}
  g.restore()}
 /* ---- 32-bit style cape: drawn at 1px resolution with fold shading, physics-driven sway and a gold hem ---- */
 let capeA=.12;
@@ -254,22 +427,24 @@ function cape(s,t,run,air,up,ow,pd){
    g.fillStyle=u>.9?(edge?'#a37008':'#f2b134'):edge?'#7a1220':fold>.66?'#ff5d6c':fold>.33?'#d62839':'#a31d2c';
    g.fillRect(Math.round(x+nx*j),Math.round(y+ny*j),1,1)}}}
 function drawP(){
- const t=performance.now()/1000,fr=t*12|0,run=p.on&&p.vx!==0,air=!p.on;p.sq=(p.sq||0)*.86;
- const cr=p.on&&!run&&p.sq>.4,atk=slash?(slash.t>5?0:slash.t>2?1:2):-1,ow=p.inv>78,pd=p.pound&&air,up=air&&p.vy<0,ph=run?fr%8:0,br=(fr>>2)&1;
+ const t=performance.now()/1000,fr=t*12|0,rf=t*24|0,run=p.on&&p.vx!==0,air=!p.on;p.sq=(p.sq||0)*.86;
+ const cr=p.on&&!run&&p.sq>.4,atk=slash?(slash.t>5?0:slash.t>2?1:2):-1,ow=p.inv>78,pd=p.pound&&air,up=air&&p.vy<0,ph=run?rf%16:0,br=(fr>>2)&1,bk=(t%4)<.12;
  const W='#f0b878',WS='#c98a50',SK='#f0b878',BLU='#3b9cf0',SHT='#2a5fc4',GR='#4caf50',GRD='#2e7d32',CR='#f6f1dc',CRS='#d9cfae',PM='#ff6b3d',BLD='#f2d36b',BT='#2b2b36';
+ if(state==='play'){if(run&&ph%8===0&&drawP.lp!==ph)puff(p.x+11-p.f*8,p.y+p.h,3,'#ffffff99');drawP.lp=run?ph:-1}
+ shadow(p.x+p.w/2,p.y+p.h,26);
  g.save();g.translate(Math.round((p.x+p.w/2)/PX)*PX,Math.round((p.y+p.h)/PX)*PX);g.scale(p.f,1);
  if((p.kills||0)>=5){const k=fr%3;P(-9,-18+k*3,1,1,'#ffd23f');P(9,-14-k*2,1,1,'#ffd23f');P(-7,-6-k,1,1,'#fff6c8')}
- const hy=cr?-5:run?(ph%4===2?-6:-7):-7,lean=ow?-2:pd?0:run?2:up?1:cr?1:0;
+ const hy=cr?-5:run?(ph%8===4?-6:-7):-7,lean=ow?-2:pd?0:run?2:up?1:cr?1:0;
  const s={x:lean+(cr?1:0),y:hy-6+(cr?1:0)+(run||air?0:br)},hx=s.x+1,hd=s.y-3;
  const leg=k=>{let fx,fy,kx,ky;
   if(pd){fx=k?1:-1;fy=0;kx=fx;ky=Math.round(hy/2)}
   else if(cr){fx=k?4:-3;fy=0;kx=k?5:-4;ky=-3}
   else if(air){if(up){fx=k?5:-3;fy=k?-3:-1;kx=k?4:0;ky=k?-5:-4}else{fx=k?3:-2;fy=-1;kx=k?4:-3;ky=-4}}
-  else if(run){const a=(ph/8+k*.5)*6.283,l=Math.max(0,Math.cos(a));fx=Math.round(Math.sin(a)*5+1);fy=-Math.round(l*3);kx=Math.round(fx*.5+l*2);ky=Math.round((hy+fy)/2-l*1.5)}
+  else if(run){const a=(ph/16+k*.5)*6.283,l=Math.max(0,Math.cos(a));fx=Math.round(Math.sin(a)*5+1);fy=-Math.round(l*3);kx=Math.round(fx*.5+l*2);ky=Math.round((hy+fy)/2-l*1.5)}
   else{fx=k?3:-2;fy=0;kx=k?2:-2;ky=Math.round(hy/2)}
   const c=k?W:WS;PL(0,hy,kx,ky,c,2);PL(kx,ky,fx,fy-1,c,2);P(fx-1,fy-1,3,1,BT)};
  const arm=(x,y,ex,ey,c)=>{PL(s.x,s.y+1,ex,ey,c,2);PL(ex,ey,x,y,c,2);P(x,y,1,1,SK)};
- const sw=Math.sin(ph/8*6.283),co=Math.cos(ph/8*6.283);
+ const sw=Math.sin(ph/16*6.283),co=Math.cos(ph/16*6.283);
  cape(s,t,run,air,up,ow,pd);
  leg(0);
  if(ow)arm(s.x-3,s.y-3,s.x-2,s.y-1,WS);
@@ -281,12 +456,12 @@ function drawP(){
  P(s.x-4,s.y+1,3,5,GR);P(s.x-4,s.y+1,3,1,GRD);PL(0,hy,s.x,s.y,BLU,3);PL(s.x-1,s.y+1,s.x+1,s.y+5,GRD);P(s.x-1,s.y,2,1,'#f2b134');
  leg(1);
  P(-2,hy-1,5,1,'#f2b134');P(-2,hy,5,2,SHT);
- P(hx-1-(run?fr&1:0),hd-4,2,2,PM);P(hx-2,hd-2,4,2,CR);P(hx-2,hd,4,1,CRS);P(hx-2,hd+1,2,2,BLD);P(hx,hd+1,2,2,SK);P(hx,hd+1,1,1,BLD);P(hx+1,hd+1,1,1,'#222');P(hx+2,hd+2,1,1,SK);
+ P(hx-1-(run?fr&1:0),hd-4,2,2,PM);P(hx-2,hd-2,4,2,CR);P(hx-2,hd,4,1,CRS);P(hx-2,hd+1,2,2,BLD);P(hx,hd+1,2,2,SK);P(hx,hd+1,1,1,BLD);P(hx+1,hd+1,1,1,bk?SK:'#222');P(hx+2,hd+2,1,1,SK);
  if(p.sword&&!ow){let h,e2,tip;
   if(atk===0){h=[s.x-2,s.y+1];e2=[s.x-1,s.y+3];tip=[h[0]-5,h[1]-7]}
   else if(atk===1){h=[s.x+6,s.y+2];e2=[s.x+3,s.y+3];tip=[s.x+17,s.y-1]}
   else if(atk===2){h=[s.x+5,s.y+5];e2=[s.x+3,s.y+4];tip=[s.x+12,s.y+9]}
-  else{const b=run?ph&1:0;h=[s.x+5,s.y+4-b];e2=[s.x+3,s.y+4];tip=[s.x+12,s.y+1-b]}
+  else{const b=run?(ph>>1)&1:0;h=[s.x+5,s.y+4-b];e2=[s.x+3,s.y+4];tip=[s.x+12,s.y+1-b]}
   arm(h[0],h[1],e2[0],e2[1],W);PL(h[0],h[1],tip[0],tip[1],'#dfe8f2');P(h[0],h[1]-1,1,3,'#f2b134');
   if(atk===1){PL(s.x+9,s.y-7,s.x+16,s.y-3,'#fff');PL(s.x+17,s.y-2,s.x+17,s.y+4,'#fff')}}
  else if(ow)arm(s.x-4,s.y-2,s.x-3,s.y,W);
@@ -296,13 +471,37 @@ function drawP(){
  else if(run)arm(s.x-Math.round(sw*4),s.y+5-(co<0?1:0),s.x-Math.round(sw*2)-1,s.y+3,W);
  else arm(s.x+1,s.y+6,s.x+2,s.y+3,W);
  g.restore()}
+/* ---- parallax background: far layers scroll slower than near ones, with drifting clouds, birds, swaying lollipops and falling sprinkles ---- */
+const TH=[{s:['#ffd6f0','#ffeccf'],h:['#e3c4ff','#ffb8dc','#8fe0a0'],sun:'255,236,150',cl:'255,255,255'},
+ {s:['#ff9ec4','#ffd08a'],h:['#c77dff','#ff7aa8','#6fd08c'],sun:'255,200,120',cl:'255,230,240'},
+ {s:['#241552','#6a3fa0'],h:['#4b2f8a','#7a3fa0','#2f6f6a'],sun:'235,240,255',cl:'180,160,230',n:1}];
+const LP=[[60,130,26,'#ff6fa8'],[230,95,20,'#7ad3ff'],[380,165,30,'#ffd23f'],[520,110,22,'#b388ff']];
+const SPR=Array.from({length:44},(_,i)=>({x:(i*173.7)%840,y:(i*97.3)%400,s:.2+(i%5)*.17,c:['#ff6fa8','#ffd23f','#7ad3ff','#9be89f','#fff'][i%5],v:6+(i%7)*3}));
+function cloud(x,y,s){g.beginPath();g.ellipse(x,y,38*s,14*s,0,0,7);g.ellipse(x-22*s,y-6*s,20*s,14*s,0,0,7);g.ellipse(x+8*s,y-12*s,24*s,18*s,0,0,7);g.ellipse(x+30*s,y-3*s,18*s,12*s,0,0,7);g.fill()}
+function hill(k,TW,base,a,col,sh){g.fillStyle=col;g.beginPath();g.moveTo(0,400);for(let sx=0;sx<=808;sx+=8){const ph=((sx+cam*k)%TW)/TW*6.2832;g.lineTo(sx,base-a*(.55+.3*Math.sin(ph+sh)+.2*Math.sin(2*ph+sh*2)+.12*Math.sin(5*ph+sh)))}g.lineTo(808,400);g.fill()}
+function drawBG(){const T=performance.now()/1000,th=TH[((lvl-1)/5|0)%3];
+ const sk=g.createLinearGradient(0,0,0,400);sk.addColorStop(0,th.s[0]);sk.addColorStop(1,th.s[1]);g.fillStyle=sk;g.fillRect(0,0,800,400);
+ if(th.n){g.fillStyle='#fff';for(let i=0;i<40;i++){g.globalAlpha=.4+.6*Math.abs(Math.sin(T*1.5+i));g.fillRect((((i*97-cam*.02)%800)+800)%800,(i*53)%220,i%3?1:2,i%3?1:2)}g.globalAlpha=1}
+ const sx=620-cam*.03,sy=85;
+ g.save();g.translate(sx,sy);g.rotate(T*.05);g.fillStyle='rgba('+th.sun+',.10)';for(let i=0;i<12;i++){g.rotate(.5236);g.beginPath();g.moveTo(0,0);g.lineTo(520,-26);g.lineTo(520,26);g.fill()}g.restore();
+ const sg=g.createRadialGradient(sx,sy,6,sx,sy,90+6*Math.sin(T*1.3));sg.addColorStop(0,'rgba('+th.sun+',1)');sg.addColorStop(.35,'rgba('+th.sun+',.6)');sg.addColorStop(1,'rgba('+th.sun+',0)');g.fillStyle=sg;g.fillRect(sx-110,sy-110,220,220);
+ g.fillStyle='rgba('+th.cl+',.55)';for(let i=0;i<5;i++)cloud((((i*260-cam*.06+T*5)%1300)+1300)%1300-200,60+(i%3)*34,1.5);
+ hill(.12,1400,250,90,th.h[0],0);
+ g.fillStyle='rgba('+th.cl+',.8)';for(let i=0;i<4;i++)cloud((((i*340-cam*.2+T*12)%1400)+1400)%1400-200,110+(i%2)*45,1);
+ g.strokeStyle='rgba(60,40,90,.55)';g.lineWidth=2;for(let i=0;i<4;i++){const x=(((i*310+T*28-cam*.35)%1300)+1300)%1300-150,y=120+i*28+Math.sin(T*2+i)*10,w=Math.sin(T*9+i*2)*5;g.beginPath();g.moveTo(x-9,y-w);g.lineTo(x,y);g.lineTo(x+9,y-w);g.stroke()}
+ hill(.25,1000,300,70,th.h[1],2);
+ for(const it of LP){const s0=(((it[0]-cam*.35)%700)+700)%700;for(let s=s0-700;s<860;s+=700){if(s<-60)continue;
+  const sw=Math.sin(T*1.2+it[0])*3,top=395-it[1],r=it[2];g.fillStyle='rgba(255,255,255,.75)';g.fillRect(s-2,top,4,400-top);
+  g.save();g.translate(s+sw,top);g.fillStyle=it[3];g.beginPath();g.arc(0,0,r,0,7);g.fill();g.rotate(T*.4);g.strokeStyle='#fff';g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.arc(0,0,r*(.8-i*.27),i*2,i*2+4.2);g.stroke()}g.restore()}}
+ hill(.5,800,345,50,th.h[2],4);
+ for(const q of SPR){const k=.15+q.s*.9,x=(((q.x-cam*k+T*q.v*.6)%840)+840)%840-20,y=(((q.y+T*q.v)%420)+420)%420-10;g.save();g.translate(x,y);g.rotate(T*q.v*.1+q.x);g.fillStyle=q.c;g.globalAlpha=.55+q.s*.4;g.fillRect(-1,-q.s*2.2*3,2+q.s*2,q.s*13);g.restore()}
+ g.globalAlpha=1}
 function draw(){
- g.clearRect(0,0,800,400);g.fillStyle='#fffb';
- for(let i=0;i<6;i++){const x=((i*230-cam*.3)%900+900)%900-50;g.beginPath();g.ellipse(x,70+(i%3)*40,50,18,0,0,7);g.fill()}
+ drawBG();
  g.save();g.translate(Math.round(-cam+(shk>0?rr(-shk,shk):0)),Math.round(shk>0?rr(-shk,shk):0));
  for(const q of plats){const fl=q[3]<30;g.fillStyle=q.m?'#cdb4ff':fl?'#ffb3d9':'#a0623a';g.fillRect(q[0],q[1],q[2],q[3]);g.fillStyle=q.m?'#9b5de5':fl?'#ff6fa8':'#5fd068';g.fillRect(q[0],q[1],q[2],5)}
  g.fillStyle='#b8c0cc';for(const s of spikes){g.beginPath();g.moveTo(s[0],360);g.lineTo(s[0]+10,348);g.lineTo(s[0]+20,360);g.fill()}
- for(const f of fires){g.fillStyle='#3a1a12';g.fillRect(f.x,352,f.w,8);const h=f.t>=90&&f.t<140?90:f.t>=60&&f.t<90?20:0;if(h){g.fillStyle='#ff6a00';g.beginPath();g.roundRect(f.x+2,360-h,f.w-4,h,[12,12,0,0]);g.fill();g.fillStyle='#ffd23f';g.beginPath();g.roundRect(f.x+10,360-h*.6,f.w-20,h*.6,[8,8,0,0]);g.fill()}}
+ for(const f of fires)drawFire(f);
  g.fillStyle=open()?'#ff6fa8':'#6b6b6b';g.fillRect(gate[0],gate[1],gate[2],gate[3]);
  for(const it of items)if(!it.got)drawItem(it);
  for(const e of enemies)if(!e.dead&&e.saw){g.save();g.translate(e.x+11,e.y+11);g.rotate(performance.now()/90);g.fillStyle='#9aa4b2';g.beginPath();for(let a=0;a<8;a++){g.lineTo(Math.cos(a*.785)*13,Math.sin(a*.785)*13);g.lineTo(Math.cos(a*.785+.39)*8,Math.sin(a*.785+.39)*8)}g.fill();g.restore()}
@@ -324,7 +523,8 @@ function draw(){
  g.fillText((p.sword?'Sword [X]  ':'')+(p.ammo?'Grenades '+p.ammo+' [C]  ':'')+'Power '+up.pow+(p.kills>=5?'  POUND READY [V]':'  Pound '+(p.kills||0)+'/5'),14,68);
  if(msg.life>0){g.textAlign='center';g.fillText(msg.t,400,28);g.textAlign='left'}
  const bs=enemies.find(e=>e.boss&&!e.dead);if(bs){g.fillStyle='#0006';g.fillRect(250,44,300,12);g.fillStyle='#e63946';g.fillRect(250,44,300*Math.max(0,bs.hp)/bs.mhp,12);g.textAlign='center';g.fillStyle='#2b1b4a';g.font='bold 12px sans-serif';g.fillText('Gumdrop King',400,70);g.textAlign='left'}
- if(state==='cine'){g.fillStyle='#000';g.fillRect(0,0,800,400);const tx=cine.steps[cine.i][0];let fs=36;g.font='bold '+fs+'px "Trebuchet MS",sans-serif';while(g.measureText(tx).width>740&&fs>14){fs-=2;g.font='bold '+fs+'px "Trebuchet MS",sans-serif'}g.fillStyle='#fff';g.textAlign='center';g.fillText(tx,400,200+fs/3);g.textAlign='left'}
+ if(state==='cine'&&cine.steps[cine.i][2]==='cry'){g.fillStyle='#000b';g.fillRect(0,0,800,400);g.textAlign='center';g.font='170px sans-serif';g.fillText('😢',400,250);g.font='bold 30px "Trebuchet MS",sans-serif';g.fillStyle='#fff';g.fillText('Out of hearts! Back to your last checkpoint...',400,320);g.textAlign='left'}
+ else if(state==='cine'){g.fillStyle='#000';g.fillRect(0,0,800,400);const tx=cine.steps[cine.i][0];let fs=36;g.font='bold '+fs+'px "Trebuchet MS",sans-serif';while(g.measureText(tx).width>740&&fs>14){fs-=2;g.font='bold '+fs+'px "Trebuchet MS",sans-serif'}g.fillStyle='#fff';g.textAlign='center';g.fillText(tx,400,200+fs/3);g.textAlign='left'}
  else if(state!=='play'){g.fillStyle='#000a';g.fillRect(0,0,800,400);g.fillStyle='#fff8e7';g.textAlign='center';g.font='32px "Trebuchet MS",sans-serif';
   g.fillText(state==='clear'?'Level '+lvl+' complete!':'Game over: reached level '+lvl,400,190);g.font='16px "Trebuchet MS",sans-serif';
   g.fillText(state==='clear'?'Bonus: +500 clear, +'+bonus.tb+' time, +'+bonus.hb+' hearts':'Press Enter or tap to restart',400,225);g.textAlign='left'}
